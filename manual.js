@@ -77,7 +77,7 @@ function renderTab(tab){
       if (/常見問題|Q\s*&\s*A|FAQ/i.test(t)) faq = true;
       if (norm(t) === norm(tab.title)) continue; // 跟分頁同名的標題1不重複顯示（分頁名稱已經是頁面標題）
       const m = t.match(CN);
-      openSec('<h2 class="h1" id="h' + i + '">' + (m ? '<span class="no">' + esc(m[1]) + '</span>' + esc(m[2]) : esc(t)) + '</h2>');
+      openSec('<h2 class="h1" id="h' + i + '" data-title="' + esc(t) + '">' + (m ? '<span class="no">' + esc(m[1]) + '</span>' + esc(m[2]) : esc(t)) + '</h2>');
       continue;
     }
     if (!open) openSec('');
@@ -140,29 +140,48 @@ function jumpTo(el){
   window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + scrollY - barH - 12), behavior: 'instant' });
 }
 
-/* ---------- 快速導覽：所有分頁（含子分頁）＋各自的標題1，點了直接跳 ---------- */
-function quickNavHtml(){
-  return order.map(t => {
-    const hs = headsOf(t);
-    return '<div class="qn-tab' + (t === curTab ? ' cur' : '') + '" style="--lv:' + Math.min(t.level || 0, 3) + '">' +
-      '<a class="qn-t" href="' + esc(tabUrl(t.id)) + '" data-t="' + esc(t.id) + '">' + esc(t.title) + '</a>' +
-      (hs.length ? '<div class="qn-h">' + hs.map(h => '<a href="' + esc(tabUrl(t.id)) + '#h' + h.i + '" data-t="' + esc(t.id) + '" data-h="h' + h.i + '">' + esc(h.text) + '</a>').join('') + '</div>' : '') +
-      '</div>';
-  }).join('');
+/* ---------- 右下角導覽：顯示目前標題、外圈是閱讀進度，點開列出本分頁的標題1 ---------- */
+let fabOpen = false;
+function fabList(){
+  const hs = headsOf(curTab);
+  if (!hs.length) return '<p class="nv-empty">這個分頁沒有大標題。</p>';
+  return hs.map((h, k) => '<button type="button" data-h="h' + h.i + '" class="' + (k === cur ? 'on' : k < cur ? 'done' : '') + '">' + esc(h.text) + '</button>').join('');
 }
-function openQn(open){
-  $('qn').hidden = !open;
-  $('qnBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
-  if (open) {
-    $('qnList').innerHTML = quickNavHtml();
-    const c = $('qnList').querySelector('.qn-tab.cur');
-    if (c) c.scrollIntoView({ block: 'nearest' });
-    const f = $('qnList').querySelector('a'); if (f) f.focus({ preventScroll: true });
+function openFab(v){
+  fabOpen = v;
+  $('panel').hidden = !v;
+  $('scrim').classList.toggle('on', v);
+  $('fab').classList.toggle('open', v);
+  $('navBtn').setAttribute('aria-expanded', v ? 'true' : 'false');
+  if (v) {
+    $('panelTab').textContent = curTab ? curTab.title : '';
+    $('list').innerHTML = fabList();
+    const on = $('list').querySelector('.on');
+    if (on) $('list').scrollTop = on.offsetTop - 60;
   }
 }
-$('qnBtn').addEventListener('click', e => { e.stopPropagation(); openQn($('qn').hidden); });
-document.addEventListener('click', e => { if (!$('qn').hidden && !e.target.closest('#qn') && !e.target.closest('#qnBtn')) openQn(false); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('qn').hidden) { openQn(false); $('qnBtn').focus(); } });
+$('navBtn').addEventListener('click', () => openFab(!fabOpen));
+$('closeBtn').addEventListener('click', () => openFab(false));
+$('scrim').addEventListener('click', () => openFab(false));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && fabOpen) { openFab(false); $('navBtn').focus(); } });
+$('list').addEventListener('click', e => {
+  const b = e.target.closest('[data-h]'); if (!b) return;
+  openFab(false); jumpTo(document.getElementById(b.dataset.h));
+});
+$('upBtn').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+
+// 進度圈：配合按鈕大小畫圓角外框（電腦是膠囊形、手機是圓形）
+function sizeRing(){
+  const btn = $('navBtn'), w = btn.offsetWidth + 10, h = btn.offsetHeight + 10;
+  if (!btn.offsetWidth) return;
+  $('ring').setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+  $('ring').querySelectorAll('rect').forEach(r => {
+    r.setAttribute('x', 1.5); r.setAttribute('y', 1.5);
+    r.setAttribute('width', w - 3); r.setAttribute('height', h - 3);
+    r.setAttribute('rx', (h - 3) / 2);
+  });
+}
+if ('ResizeObserver' in window) new ResizeObserver(sizeRing).observe($('navBtn')); else addEventListener('resize', sizeRing);
 
 function showTab(id, opts = {}){
   curTab = order.find(t => t.id === id) || order[0];
@@ -174,6 +193,7 @@ function showTab(id, opts = {}){
   const on = $('chips').querySelector('.on');
   if (on) $('chips').scrollLeft = on.offsetLeft - ($('chips').clientWidth - on.offsetWidth) / 2;
   document.title = curTab.title + '｜' + doc.manual.name + '｜' + doc.client.name;
+  if (fabOpen) openFab(false);
   if (opts.push) history.pushState({ t: curTab.id }, '', tabUrl(curTab.id, $('find').value.trim()));
   heads = [...document.querySelectorAll('#main h2.h1[id]')];
   headLinks = [...document.querySelectorAll('#nav .heads a')];
@@ -196,7 +216,7 @@ function render(json, opts = {}){
   const sys = safeUrl(json.manual.systemUrl);
   $('sysBtn').hidden = !sys; if (sys) $('sysBtn').href = sys;
   $('sync').textContent = json.updatedAt ? '文件更新於 ' + new Date(json.updatedAt).toLocaleString('zh-TW') : '';
-  $('state').hidden = true; $('wrap').hidden = false; $('sbar').hidden = false; $('chips').hidden = order.length < 2;
+  $('state').hidden = true; $('wrap').hidden = false; $('sbar').hidden = false; $('chips').hidden = order.length < 2; $('fab').hidden = false;
   const want = opts.tab || new URLSearchParams(location.search).get('t');
   showTab(order.some(t => t.id === want) ? want : (order[0] && order[0].id), { keepScroll: opts.keepScroll, hash: location.hash.slice(1) });
 }
@@ -294,15 +314,24 @@ function go(k){
   $('cnt').textContent = (at + 1) + ' / ' + marks.length;
 }
 
-/* ---------- 捲動：目錄標出目前讀到的大標題 ---------- */
+/* ---------- 捲動：目前讀到的大標題、閱讀進度、回到頂端 ---------- */
 let heads = [], headLinks = [], cur = -1;
 function onScroll(){
-  $('totop').classList.toggle('show', scrollY > 600);
-  let i = -1; for (let k = 0; k < heads.length; k++) if (heads[k].getBoundingClientRect().top < 140) i = k;
+  $('upBtn').classList.toggle('off', scrollY < 400);
+  let i = -1; for (let k = 0; k < heads.length; k++) if (heads[k].getBoundingClientRect().top < 160) i = k;
   if (i !== cur) { cur = i; headLinks.forEach((a, k) => a.classList.toggle('on', k === i)); }
+  const now = i >= 0 ? (heads[i].dataset.title || heads[i].textContent.trim()) : (curTab ? curTab.title : '');
+  if ($('nowText').textContent !== now) {
+    $('nowText').textContent = now;
+    $('navBtn').setAttribute('aria-label', '本分頁的標題選單，目前：' + now);
+  }
+  const max = document.documentElement.scrollHeight - innerHeight;
+  const pct = max > 0 ? Math.min(100, Math.max(0, Math.round(scrollY / max * 100))) : 100;
+  $('ringBar').setAttribute('stroke-dashoffset', 100 - pct);
+  $('pct').textContent = '已讀 ' + pct + '%';
 }
 addEventListener('scroll', onScroll, { passive: true });
-$('totop').addEventListener('click', () => window.scrollTo({ top: 0 }));
+addEventListener('resize', onScroll);
 
 /* ---------- 換分頁（不重新整理頁面，網址會跟著變，可直接分享） ---------- */
 document.addEventListener('click', e => {
@@ -313,7 +342,6 @@ document.addEventListener('click', e => {
   const a = e.target.closest('a[data-t]');
   if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0 || !doc) return;
   e.preventDefault();
-  openQn(false);
   const h = a.dataset.h;
   if (h && curTab && a.dataset.t === curTab.id) {        // 同一頁：直接捲過去
     jumpTo(document.getElementById(h));
@@ -344,7 +372,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') lb.classList
 
 /* ---------- 讀取：先顯示上次存下的內容，背景確認有沒有更新 ---------- */
 function fail(title, msg){
-  $('wrap').hidden = true; $('sbar').hidden = true; $('chips').hidden = true;
+  $('wrap').hidden = true; $('sbar').hidden = true; $('chips').hidden = true; $('fab').hidden = true; openFab(false);
   $('state').hidden = false;
   $('state').innerHTML = '<div><h2></h2><p></p></div>';
   $('state').querySelector('h2').textContent = title;

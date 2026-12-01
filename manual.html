@@ -8,8 +8,8 @@
 <title>操作手冊</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap">
-<script src="theme.js?v=20261202a"></script>
-<link rel="stylesheet" href="style.css?v=20261202a">
+<script src="theme.js?v=20261202b"></script>
+<link rel="stylesheet" href="style.css?v=20261202b">
 </head>
 <body>
 <header class="top"><div class="in">
@@ -30,15 +30,11 @@
 </div></header>
 
 <div class="sbar" id="sbar" hidden><div class="in">
-  <button class="ib qbtn" id="qnBtn" type="button" aria-expanded="false" aria-controls="qn" title="快速導覽：所有分頁與大標題">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13"/></svg><span>快速導覽</span>
-  </button>
   <input id="find" type="search" placeholder="搜尋這份手冊…" aria-label="搜尋這份手冊">
   <span class="cnt" id="cnt" aria-live="polite"></span>
   <button class="ib" id="prev" type="button" aria-label="上一個結果" disabled>↑</button>
   <button class="ib" id="next" type="button" aria-label="下一個結果" disabled>↓</button>
-</div><div class="others" id="others" hidden></div>
-<div class="qn" id="qn" role="dialog" aria-label="快速導覽" hidden><div class="qn-in" id="qnList"></div></div></div>
+</div><div class="others" id="others" hidden></div></div>
 <div class="chips" id="chips" hidden></div>
 
 <div class="state" id="state"><div><div class="spin"></div>正在讀取最新手冊內容…</div></div>
@@ -47,10 +43,27 @@
 <main id="main" aria-live="polite"></main>
 </div>
 <footer>內容以最新公告為準</footer>
-<button class="totop" id="totop" type="button" aria-label="回到頂端">↑</button>
+<!-- 右下角：↑ 回到頂端在上、導覽在下；導覽外框一圈是閱讀進度 -->
+<div class="scrim" id="scrim"></div>
+<div class="nv-panel" id="panel" role="dialog" aria-label="本分頁的標題" hidden>
+  <div class="nv-head">
+    <div class="t"><small>本分頁的標題</small><b id="panelTab"></b></div>
+    <span class="pct" id="pct">已讀 0%</span>
+    <button type="button" id="closeBtn" aria-label="關閉">×</button>
+  </div>
+  <div class="nv-list" id="list"></div>
+</div>
+<div class="fab" id="fab" hidden>
+  <button class="up off" id="upBtn" type="button" aria-label="回到頂端">↑</button>
+  <button class="nav-btn" id="navBtn" type="button" aria-expanded="false" aria-controls="panel" aria-label="本分頁的標題選單">
+    <svg class="ring" id="ring" aria-hidden="true"><rect class="track" pathLength="100"/><rect class="bar" id="ringBar" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg>
+    <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13"/></svg>
+    <span class="now"><small>目前</small><b id="nowText"></b></span>
+  </button>
+</div>
 <div class="lb" id="lb" role="dialog" aria-label="放大圖片"><img alt=""></div>
 
-<script src="config.js?v=20261202a"></script>
-<script src="manual.js?v=20261202a"></script>
+<script src="config.js?v=20261202b"></script>
+<script src="manual.js?v=20261202b"></script>
 </body>
 </html>
