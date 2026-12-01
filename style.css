@@ -196,3 +196,37 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:0 16px 40px}
   header.top{box-shadow:none}.chips,nav.toc,.totop,.sbar,.theme,.pager{display:none!important}
   .wrap{display:block}.sec{border:0;box-shadow:none}
 }
+
+/* ---------- 快速導覽 ---------- */
+.sbar .in{position:relative}
+.qbtn{display:inline-flex;align-items:center;gap:6px;padding:0 12px;font-size:15px;font-weight:700;color:var(--navy-ink);white-space:nowrap}
+.qbtn svg{width:18px;height:18px;flex:none}
+.qbtn[aria-expanded=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.qn{max-width:1240px;margin:auto;padding:0 max(4vw,16px);position:relative}
+.qn-in{position:absolute;left:max(4vw,16px);top:0;z-index:10;width:min(420px,calc(100vw - 32px));max-height:min(70vh,640px);overflow:auto;
+  background:var(--paper);border:1px solid var(--line2);border-top:3px solid var(--navy);border-radius:4px;box-shadow:0 12px 32px rgba(10,20,40,.22);padding:8px}
+.qn-tab{padding:4px 0 6px calc(var(--lv) * 16px);border-bottom:1px solid var(--line)}
+.qn-tab:last-child{border-bottom:0}
+.qn-t{display:block;padding:8px 10px;font-weight:700;color:var(--ink);text-decoration:none;border-radius:3px}
+.qn-tab.cur>.qn-t{background:var(--navy);color:#fff}
+.qn-h{display:flex;flex-wrap:wrap;gap:6px;padding:2px 10px 4px}
+.qn-h a{font-size:14px;color:var(--navy-ink);text-decoration:none;border:1px solid var(--line2);border-radius:3px;padding:4px 10px;background:var(--bg);min-height:32px;display:inline-flex;align-items:center}
+.qn-t:hover{background:var(--hover)}.qn-tab.cur>.qn-t:hover{background:var(--navy)}
+.qn-h a:hover{border-color:var(--orange);color:var(--orange-ink)}
+/* 分頁標題下的本頁大標題 */
+.jump{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:14px;margin-top:-6px}
+.jump span{color:var(--mute)}
+.jump a{color:var(--navy-ink);text-decoration:none;border:1px solid var(--line2);background:var(--paper);border-radius:3px;padding:4px 10px}
+.jump a:hover{border-color:var(--orange);color:var(--orange-ink)}
+@media (max-width:900px){
+  .sbar{position:sticky}
+  .chips{position:static}
+  html{scroll-padding-top:76px}
+}
+@media (max-width:600px){
+  .qbtn span{display:none}
+  .qbtn{padding:0;justify-content:center}
+  .qn-in{left:16px}
+}
+@media print{.qn,.jump{display:none!important}}
+.sbar .cnt:empty{display:none}

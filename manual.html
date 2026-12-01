@@ -30,11 +30,15 @@
 </div></header>
 
 <div class="sbar" id="sbar" hidden><div class="in">
+  <button class="ib qbtn" id="qnBtn" type="button" aria-expanded="false" aria-controls="qn" title="快速導覽：所有分頁與大標題">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13"/></svg><span>快速導覽</span>
+  </button>
   <input id="find" type="search" placeholder="搜尋這份手冊…" aria-label="搜尋這份手冊">
   <span class="cnt" id="cnt" aria-live="polite"></span>
   <button class="ib" id="prev" type="button" aria-label="上一個結果" disabled>↑</button>
   <button class="ib" id="next" type="button" aria-label="下一個結果" disabled>↓</button>
-</div><div class="others" id="others" hidden></div></div>
+</div><div class="others" id="others" hidden></div>
+<div class="qn" id="qn" role="dialog" aria-label="快速導覽" hidden><div class="qn-in" id="qnList"></div></div></div>
 <div class="chips" id="chips" hidden></div>
 
 <div class="state" id="state"><div><div class="spin"></div>正在讀取最新手冊內容…</div></div>

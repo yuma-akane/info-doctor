@@ -65,6 +65,9 @@ function renderTab(tab){
   while (p && p.parentId) { p = order.find(t => t.id === p.parentId); if (p) path.unshift(p); }
   out.push((path.length ? '<p class="crumb">' + path.map(x => esc(x.title)).join(' › ') + '</p>' : '') +
            '<h2 class="pagehead">' + esc(tab.title) + '</h2>');
+  const hs = headsOf(tab);
+  if (hs.length > 1) out.push('<nav class="jump" aria-label="本頁大標題"><span>本頁：</span>' +
+    hs.map(h => '<a href="#h' + h.i + '">' + esc(h.text) + '</a>').join('') + '</nav>');
 
   for (let i = 0; i < blocks.length; i++){
     const b = blocks[i];
@@ -129,6 +132,30 @@ function navHtml(parentId){
       (sub ? '<ul class="kids">' + sub + '</ul>' : '') + '</li>';
   }).join('');
 }
+
+/* ---------- 快速導覽：所有分頁（含子分頁）＋各自的標題1，點了直接跳 ---------- */
+function quickNavHtml(){
+  return order.map(t => {
+    const hs = headsOf(t);
+    return '<div class="qn-tab' + (t === curTab ? ' cur' : '') + '" style="--lv:' + Math.min(t.level || 0, 3) + '">' +
+      '<a class="qn-t" href="' + esc(tabUrl(t.id)) + '" data-t="' + esc(t.id) + '">' + esc(t.title) + '</a>' +
+      (hs.length ? '<div class="qn-h">' + hs.map(h => '<a href="' + esc(tabUrl(t.id)) + '#h' + h.i + '" data-t="' + esc(t.id) + '" data-h="h' + h.i + '">' + esc(h.text) + '</a>').join('') + '</div>' : '') +
+      '</div>';
+  }).join('');
+}
+function openQn(open){
+  $('qn').hidden = !open;
+  $('qnBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open) {
+    $('qnList').innerHTML = quickNavHtml();
+    const c = $('qnList').querySelector('.qn-tab.cur');
+    if (c) c.scrollIntoView({ block: 'nearest' });
+    const f = $('qnList').querySelector('a'); if (f) f.focus({ preventScroll: true });
+  }
+}
+$('qnBtn').addEventListener('click', e => { e.stopPropagation(); openQn($('qn').hidden); });
+document.addEventListener('click', e => { if (!$('qn').hidden && !e.target.closest('#qn') && !e.target.closest('#qnBtn')) openQn(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('qn').hidden) { openQn(false); $('qnBtn').focus(); } });
 
 function showTab(id, opts = {}){
   curTab = order.find(t => t.id === id) || order[0];
@@ -275,7 +302,14 @@ document.addEventListener('click', e => {
   const a = e.target.closest('a[data-t]');
   if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0 || !doc) return;
   e.preventDefault();
-  showTab(a.dataset.t, { push: true });
+  openQn(false);
+  const h = a.dataset.h;
+  if (h && curTab && a.dataset.t === curTab.id) {        // 同一頁：直接捲過去
+    const el = document.getElementById(h); if (el) el.scrollIntoView();
+    return;
+  }
+  showTab(a.dataset.t, { push: true, hash: h });
+  if (h) { const el = document.getElementById(h); if (el) el.scrollIntoView(); }
 });
 addEventListener('popstate', () => { if (doc) showTab(new URLSearchParams(location.search).get('t') || order[0].id); });
 
