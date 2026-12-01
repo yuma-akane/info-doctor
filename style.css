@@ -108,3 +108,9 @@ mark.cur{background:var(--orange);color:#fff}
 h2.sect{font-size:20px;margin:0 0 12px;color:var(--navy2)}
 @media (min-width:901px){nav.toc{top:84px;max-height:calc(100vh - 104px)}html{scroll-padding-top:90px}}
 .chips{scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+/* 截圖延遲載入 */
+.zoom.wait,.zoom.err{min-height:160px;background:linear-gradient(100deg,var(--zebra) 30%,var(--paper) 50%,var(--zebra) 70%);background-size:300% 100%;animation:shim 1.4s linear infinite;cursor:progress}
+.zoom.err{animation:none;background:var(--zebra);cursor:pointer;display:grid;place-items:center}
+.zoom.err::after{content:attr(data-msg);color:var(--mute);font-size:14px}
+@keyframes shim{from{background-position:100% 0}to{background-position:0 0}}
+@media (prefers-reduced-motion:reduce){.zoom.wait{animation:none}}

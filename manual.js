@@ -3,11 +3,18 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const P = new URLSearchParams(location.search);
 const C = P.get('c') || '', M = P.get('m') || '', Q0 = P.get('q') || '';
+const API = window.MANUAL_API;
+const STORE = 'manual:' + C + ':' + M;
 const safeUrl = u => /^https?:/i.test(u || '') ? u : '';
 const realUrl = u => { try { const x = new URL(u); if (x.hostname.endsWith('google.com') && x.pathname === '/url') return x.searchParams.get('q') || u; } catch (e) {} return u; };
 const CN = /^([一二三四五六七八九十百]+|\d+)[、．.]\s*(.*)$/;
+const store = {
+  get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
 $('back').href = 'index.html?' + new URLSearchParams({ c: C });
 
+/* ---------- 把文件區塊轉成 HTML ---------- */
 function runs(b){
   const rs = b.runs && b.runs.length ? b.runs : [{ text: b.text || '' }];
   return rs.map(r => {
@@ -21,8 +28,15 @@ function runs(b){
 }
 const allItalic = b => b.runs && b.runs.length && b.runs.every(r => r.italic || !r.text.trim());
 
+function figure(b){
+  const ratio = b.width > 0 && b.height > 0 ? ' style="aspect-ratio:' + Number(b.width) + '/' + Number(b.height) + '"' : '';
+  if (/^data:image\//.test(b.src || '')) // 舊格式：圖直接包在資料裡
+    return '<figure><button class="zoom" type="button" aria-label="放大圖片"><img src="' + esc(b.src) + '" alt="系統畫面截圖"></button></figure>';
+  if (!(b.n >= 0)) return '';
+  return '<figure><button class="zoom wait" type="button" aria-label="放大圖片" data-n="' + Number(b.n) + '"' + ratio + '><img alt="系統畫面截圖" hidden></button></figure>';
+}
+
 function render(json){
-  // 多分頁文件：分頁開頭沒有標題 1 時，用分頁名稱當章節
   const blocks = json.tabs.length > 1
     ? json.tabs.flatMap(t => (t.blocks[0] && t.blocks[0].type === 'h1') ? t.blocks : [{ type: 'h1', text: t.title }].concat(t.blocks))
     : json.tabs[0].blocks;
@@ -63,8 +77,7 @@ function render(json){
       out.push('<div class="tbl"><table class="' + cls + '"><thead><tr>' + head.map(c => '<th>' + cell(c) + '</th>').join('') +
         '</tr></thead><tbody>' + body.map(r => '<tr>' + r.map((c, k) => '<td data-l="' + esc(head[k] || '') + '">' + cell(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>');
     } else if (b.type === 'image') {
-      if (!/^data:image\//.test(b.src || '')) continue;
-      out.push('<figure><button class="zoom" type="button" aria-label="放大圖片"><img src="' + esc(b.src) + '" alt="系統畫面截圖" loading="lazy"></button></figure>');
+      out.push(figure(b));
     } else {
       if (!(b.text || '').trim()) continue;
       if (allItalic(b)) out.push('<aside class="note"><b>注意</b><p>' + esc(b.text) + '</p></aside>');
@@ -84,12 +97,52 @@ function render(json){
   $('docTitle').textContent = json.manual.name;
   document.title = json.manual.name + '｜' + json.client.name;
   const sys = safeUrl(json.manual.systemUrl);
-  if (sys) { $('sysBtn').href = sys; $('sysBtn').hidden = false; }
+  $('sysBtn').hidden = !sys; if (sys) $('sysBtn').href = sys;
   $('sync').textContent = json.updatedAt ? '文件更新於 ' + new Date(json.updatedAt).toLocaleString('zh-TW') : '';
   $('state').hidden = true; $('wrap').hidden = false; $('sbar').hidden = false; $('chips').hidden = !named.length;
-  wire();
-  if (Q0) { $('find').value = Q0; find(Q0); }
-  else if (location.hash) { const t = document.getElementById(location.hash.slice(1)); if (t) t.scrollIntoView(); }
+
+  secs = [...document.querySelectorAll('section.sec')];
+  navLinks = [...document.querySelectorAll('#nav>li>a')];
+  chipLinks = [...document.querySelectorAll('#chips a')];
+  cur = -1; onScroll();
+  watchImages();
+  if ($('find').value.trim()) find($('find').value);
+}
+
+/* ---------- 截圖：捲到附近才用 AJAX 載入，同時最多 3 張 ---------- */
+let io = null, queue = [], active = 0, gen = 0;
+function watchImages(){
+  if (io) io.disconnect();
+  queue = []; gen++;
+  const boxes = document.querySelectorAll('.zoom.wait');
+  if (!('IntersectionObserver' in window)) { boxes.forEach(enqueue); return; }
+  io = new IntersectionObserver(entries => entries.forEach(e => {
+    if (e.isIntersecting) { io.unobserve(e.target); enqueue(e.target); }
+  }), { rootMargin: '1600px 0px' }); // 提前約兩個畫面開始載
+  boxes.forEach(b => io.observe(b));
+}
+function enqueue(box){ queue.push({ box, g: gen }); pump(); }
+function pump(){
+  while (active < 3 && queue.length) {
+    const { box, g } = queue.shift();
+    if (g !== gen || !box.isConnected) continue;
+    active++;
+    loadImage(box).finally(() => { active--; pump(); });
+  }
+}
+function loadImage(box, retry = 1){
+  return fetch(API + '?' + new URLSearchParams({ cid: C, m: M, img: box.dataset.n }), { cache: 'no-store' })
+    .then(r => r.json())
+    .then(j => {
+      if (!j.src || !/^data:image\//.test(j.src)) throw new Error(j.error || 'no image');
+      const img = box.querySelector('img');
+      img.onload = () => { box.classList.remove('wait', 'err'); img.hidden = false; };
+      img.src = j.src;
+    })
+    .catch(() => {
+      if (retry > 0) return loadImage(box, retry - 1);
+      box.classList.add('err'); box.dataset.msg = '圖片載入失敗，點一下重試';
+    });
 }
 
 /* ---------- 手冊內搜尋：標出所有符合的字，可上下跳 ---------- */
@@ -106,7 +159,8 @@ function find(q){
   const walker = document.createTreeWalker($('main'), NodeFilter.SHOW_TEXT, { acceptNode: n => n.nodeValue.toLowerCase().includes(lq) ? 1 : 2 });
   const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
   nodes.forEach(n => {
-    let s = n.nodeValue, low = s.toLowerCase(), i, frag = document.createDocumentFragment(), last = 0;
+    const s = n.nodeValue, low = s.toLowerCase(), frag = document.createDocumentFragment();
+    let i, last = 0;
     while ((i = low.indexOf(lq, last)) >= 0) {
       frag.append(s.slice(last, i));
       const m = document.createElement('mark'); m.textContent = s.slice(i, i + q.length); frag.append(m); marks.push(m);
@@ -119,56 +173,81 @@ function find(q){
 }
 function go(k){
   if (!marks.length) return;
-  if (at >= 0) marks[at].classList.remove('cur');
+  if (at >= 0 && marks[at]) marks[at].classList.remove('cur');
   at = (k + marks.length) % marks.length;
   marks[at].classList.add('cur');
   marks[at].scrollIntoView({ block: 'center' });
   $('cnt').textContent = (at + 1) + ' / ' + marks.length;
 }
 
-function wire(){
-  let timer;
-  $('find').addEventListener('input', e => { clearTimeout(timer); timer = setTimeout(() => find(e.target.value), 250); });
-  $('find').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(at + (e.shiftKey ? -1 : 1)); } });
-  $('prev').addEventListener('click', () => go(at - 1));
-  $('next').addEventListener('click', () => go(at + 1));
-
-  const lb = $('lb'), lbi = lb.querySelector('img');
-  document.querySelectorAll('.zoom').forEach(b => b.addEventListener('click', () => { lbi.src = b.querySelector('img').src; lb.classList.add('show'); }));
-  lb.addEventListener('click', () => lb.classList.remove('show'));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') lb.classList.remove('show'); });
-
-  const top = $('totop');
-  top.addEventListener('click', () => window.scrollTo({ top: 0 }));
-  const secs = [...document.querySelectorAll('section.sec')];
-  const navLinks = [...document.querySelectorAll('#nav>li>a')], chipLinks = [...document.querySelectorAll('#chips a')];
-  let cur = -1;
-  const onScroll = () => {
-    top.classList.toggle('show', scrollY > 600);
-    let i = 0; for (let k = 0; k < secs.length; k++) if (secs[k].getBoundingClientRect().top < 140) i = k;
-    if (i !== cur) {
-      cur = i;
-      navLinks.forEach((a, k) => { a.classList.toggle('on', k === i); a.parentElement.classList.toggle('open', k === i); });
-      chipLinks.forEach((a, k) => { a.classList.toggle('on', k === i); if (k === i) { const c = a.parentElement; c.scrollLeft = a.offsetLeft - (c.clientWidth - a.offsetWidth) / 2; } });
-    }
-  };
-  addEventListener('scroll', onScroll, { passive: true }); onScroll();
+/* ---------- 只綁一次的事件 ---------- */
+let secs = [], navLinks = [], chipLinks = [], cur = -1;
+function onScroll(){
+  $('totop').classList.toggle('show', scrollY > 600);
+  let i = 0; for (let k = 0; k < secs.length; k++) if (secs[k].getBoundingClientRect().top < 140) i = k;
+  if (i !== cur) {
+    cur = i;
+    navLinks.forEach((a, k) => { a.classList.toggle('on', k === i); a.parentElement.classList.toggle('open', k === i); });
+    chipLinks.forEach((a, k) => { a.classList.toggle('on', k === i); if (k === i) { const c = a.parentElement; c.scrollLeft = a.offsetLeft - (c.clientWidth - a.offsetWidth) / 2; } });
+  }
 }
+addEventListener('scroll', onScroll, { passive: true });
+$('totop').addEventListener('click', () => window.scrollTo({ top: 0 }));
 
+let timer;
+$('find').addEventListener('input', e => { clearTimeout(timer); timer = setTimeout(() => find(e.target.value), 250); });
+$('find').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(at + (e.shiftKey ? -1 : 1)); } });
+$('prev').addEventListener('click', () => go(at - 1));
+$('next').addEventListener('click', () => go(at + 1));
+
+const lb = $('lb'), lbi = lb.querySelector('img');
+$('main').addEventListener('click', e => {
+  const box = e.target.closest('.zoom');
+  if (!box) return;
+  if (box.classList.contains('err')) { box.classList.remove('err'); box.classList.add('wait'); loadImage(box); return; }
+  const img = box.querySelector('img');
+  if (img.hidden || !img.src) return;
+  lbi.src = img.src; lb.classList.add('show');
+});
+lb.addEventListener('click', () => lb.classList.remove('show'));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') lb.classList.remove('show'); });
+
+/* ---------- 讀取：先顯示上次存下的內容，背景確認有沒有更新 ---------- */
 function fail(title, msg){
+  $('wrap').hidden = true; $('sbar').hidden = true; $('chips').hidden = true;
+  $('state').hidden = false;
   $('state').innerHTML = '<div><h2></h2><p></p></div>';
   $('state').querySelector('h2').textContent = title;
   $('state').querySelector('p').textContent = msg;
 }
 
 if (!C || !M) fail('連結不完整', '請從我們提供給貴公司的專屬連結進入。');
-else if (!window.MANUAL_API || /PASTE_/.test(window.MANUAL_API)) fail('網站尚未設定', 'config.js 還沒有填入 API 網址。');
-else fetch(window.MANUAL_API + '?' + new URLSearchParams({ cid: C, m: M }), { cache: 'no-store' })
-  .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-  .then(json => {
-    if (json.error) return fail('無法開啟', json.error);
-    if (!json.tabs || !json.tabs.length) return fail('沒有內容', '這份手冊目前沒有內容。');
-    render(json);
-  })
-  .catch(err => fail('連線失敗', '無法讀取手冊（' + err.message + '），請稍後重新整理。'));
+else if (!API || /PASTE_/.test(API)) fail('網站尚未設定', 'config.js 還沒有填入 API 網址。');
+else {
+  if (Q0) $('find').value = Q0;
+  const cached = store.get(STORE);
+  if (cached && cached.tabs) {
+    render(cached);
+    $('sync').textContent += '（檢查更新中…）';
+  }
+  fetch(API + '?' + new URLSearchParams({ cid: C, m: M }), { cache: 'no-store' })
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(json => {
+      if (json.error) { store.set(STORE, null); return fail('無法開啟', json.error); }
+      if (!json.tabs || !json.tabs.length) return fail('沒有內容', '這份手冊目前沒有內容。');
+      store.set(STORE, json);
+      if (!cached || cached.updatedAt !== json.updatedAt) {
+        const y = scrollY;
+        render(json);
+        if (cached) window.scrollTo({ top: y });
+      } else {
+        $('sync').textContent = '文件更新於 ' + new Date(json.updatedAt).toLocaleString('zh-TW');
+      }
+      if (!cached && !Q0 && location.hash) { const t = document.getElementById(location.hash.slice(1)); if (t) t.scrollIntoView(); }
+    })
+    .catch(err => {
+      if (cached) $('sync').textContent = $('sync').textContent.replace('（檢查更新中…）', '（目前離線，顯示上次的內容）');
+      else fail('連線失敗', '無法讀取手冊（' + err.message + '），請稍後重新整理。');
+    });
+}
 }
