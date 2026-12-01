@@ -9,7 +9,7 @@ const store = {
 };
 const api = params => fetch(API + '?' + new URLSearchParams(Object.assign({ cid: C }, params)), { cache: 'no-store' })
   .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
-const link = (m, q) => 'manual.html?' + new URLSearchParams(Object.assign({ c: C, m }, q ? { q } : {}));
+const link = (m, q, t) => 'manual.html?' + new URLSearchParams(Object.assign({ c: C, m }, t ? { t } : {}, q ? { q } : {}));
 
 function fail(title, msg){
   $('state').hidden = false; $('portal').hidden = true;
@@ -38,11 +38,13 @@ function highlight(text, q){
 
 function localSearch(q){
   const lq = q.toLowerCase(), hits = [];
-  index.forEach(m => m.items.forEach(([section, text]) => {
+  index.forEach(m => m.items.forEach(it => {
+    // 新格式：[分頁ID, 分頁名稱, 標題1, 文字]；舊格式：[章節, 文字]
+    const [tab, tabTitle, section, text] = it.length >= 4 ? it : [null, '', it[0], it[1]];
     const i = text.toLowerCase().indexOf(lq);
     if (i < 0 || hits.length >= 60) return;
     const s = Math.max(0, i - 30), e = i + q.length + 50;
-    hits.push({ manual: m.key, manualName: m.name, section, snippet: (s > 0 ? '…' : '') + text.substring(s, e) + (e < text.length ? '…' : '') });
+    hits.push({ manual: m.key, manualName: m.name, tab, tabTitle, section, snippet: (s > 0 ? '…' : '') + text.substring(s, e) + (e < text.length ? '…' : '') });
   }));
   return hits;
 }
@@ -50,7 +52,8 @@ function localSearch(q){
 function showHits(q, hits){
   $('rtitle').textContent = hits.length ? '找到 ' + hits.length + ' 筆「' + q + '」' : '找不到「' + q + '」，換個關鍵字試試';
   $('hits').innerHTML = hits.map(h =>
-    '<a class="hit" href="' + esc(link(h.manual, q)) + '"><small>' + esc(h.manualName) + (h.section ? '　›　' + esc(h.section) : '') + '</small><p>' + highlight(h.snippet, q) + '</p></a>').join('');
+    '<a class="hit" href="' + esc(link(h.manual, q, h.tab)) + '"><small>' + [h.manualName, h.tabTitle, h.section && h.section !== h.tabTitle ? h.section : '']
+      .filter(Boolean).map(esc).join('　›　') + '</small><p>' + highlight(h.snippet, q) + '</p></a>').join('');
 }
 
 function search(){

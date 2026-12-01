@@ -114,3 +114,22 @@ h2.sect{font-size:20px;margin:0 0 12px;color:var(--navy2)}
 .zoom.err::after{content:attr(data-msg);color:var(--mute);font-size:14px}
 @keyframes shim{from{background-position:100% 0}to{background-position:0 0}}
 @media (prefers-reduced-motion:reduce){.zoom.wait{animation:none}}
+/* 分頁樹目錄 */
+.tree ul{list-style:none;margin:0;padding:0}
+.tree .kids{margin-left:14px;border-left:1px solid var(--line);padding-left:6px;display:block}
+.tree a.tab{font-weight:500;color:var(--ink);font-size:15px}
+.tree a.tab.cur{background:var(--navy);color:#fff}
+.tree .heads{margin:2px 0 8px 12px;display:block}
+.tree .heads a{font-size:13.5px;color:var(--mute);padding:3px 8px}
+.tree .heads a.on{color:var(--navy2);font-weight:700;background:var(--zebra)}
+.pagehead{margin:0 0 4px;font-size:clamp(24px,3vw,30px);line-height:1.25;color:var(--navy2)}
+.crumb{font-size:13.5px;color:var(--mute);margin:0 0 14px}
+.pager{display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap}
+.pager a{flex:1 1 220px;display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px 16px;text-decoration:none;color:var(--ink);min-height:44px}
+.pager a:hover{border-color:var(--orange)}
+.pager small{display:block;color:var(--mute);font-size:13px}
+.pager .nx{text-align:right}
+.others{max-width:1240px;margin:auto;padding:0 max(4vw,16px) 10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:14px;color:var(--mute)}
+.others a{border:1px solid var(--line);border-radius:999px;padding:4px 12px;text-decoration:none;color:var(--ink);background:var(--bg)}
+.others a:hover{border-color:var(--orange)}
+.others a b{color:var(--orange-ink)}

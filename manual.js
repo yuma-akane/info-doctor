@@ -2,19 +2,25 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const P = new URLSearchParams(location.search);
-const C = P.get('c') || '', M = P.get('m') || '', Q0 = P.get('q') || '';
+const C = P.get('c') || '', M = P.get('m') || '';
 const API = window.MANUAL_API;
 const STORE = 'manual:' + C + ':' + M;
 const safeUrl = u => /^https?:/i.test(u || '') ? u : '';
 const realUrl = u => { try { const x = new URL(u); if (x.hostname.endsWith('google.com') && x.pathname === '/url') return x.searchParams.get('q') || u; } catch (e) {} return u; };
 const CN = /^([一二三四五六七八九十百]+|\d+)[、．.]\s*(.*)$/;
+const norm = s => String(s || '').replace(/\s+/g, '').toLowerCase();
 const store = {
   get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
   set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
 $('back').href = 'index.html?' + new URLSearchParams({ c: C });
 
-/* ---------- 把文件區塊轉成 HTML ---------- */
+let doc = null;        // 目前的手冊資料
+let order = [];        // 分頁依文件順序（含子分頁）
+let curTab = null;     // 目前顯示的分頁
+const tabUrl = (id, q) => 'manual.html?' + new URLSearchParams(Object.assign({ c: C, m: M, t: id }, q ? { q } : {}));
+
+/* ---------- 文字樣式 ---------- */
 function runs(b){
   const rs = b.runs && b.runs.length ? b.runs : [{ text: b.text || '' }];
   return rs.map(r => {
@@ -30,36 +36,50 @@ const allItalic = b => b.runs && b.runs.length && b.runs.every(r => r.italic || 
 
 function figure(b){
   const ratio = b.width > 0 && b.height > 0 ? ' style="aspect-ratio:' + Number(b.width) + '/' + Number(b.height) + '"' : '';
-  if (/^data:image\//.test(b.src || '')) // 舊格式：圖直接包在資料裡
+  if (/^data:image\//.test(b.src || ''))
     return '<figure><button class="zoom" type="button" aria-label="放大圖片"><img src="' + esc(b.src) + '" alt="系統畫面截圖"></button></figure>';
   if (!(b.n >= 0)) return '';
   return '<figure><button class="zoom wait" type="button" aria-label="放大圖片" data-n="' + Number(b.n) + '"' + ratio + '><img alt="系統畫面截圖" hidden></button></figure>';
 }
 
-function render(json){
-  const blocks = json.tabs.length > 1
-    ? json.tabs.flatMap(t => (t.blocks[0] && t.blocks[0].type === 'h1') ? t.blocks : [{ type: 'h1', text: t.title }].concat(t.blocks))
-    : json.tabs[0].blocks;
-  const toc = [], out = [];
-  let open = false, faq = false, sub = 0, qaOpen = false;
+/* ---------- 一個分頁 = 一頁 ---------- */
+// 分頁的大標題（只取標題1；跟分頁同名的略過）
+function headsOf(tab){
+  const out = [];
+  tab.blocks.forEach((b, i) => {
+    if (b.type === 'h1' && norm(b.text) !== norm(tab.title)) out.push({ i, text: b.text.trim() });
+  });
+  return out;
+}
+
+function renderTab(tab){
+  const blocks = tab.blocks;
+  const out = [];
+  let open = false, qaOpen = false;
+  let faq = /常見問題|Q\s*&\s*A|FAQ/i.test(tab.title);
   const closeQa = () => { if (qaOpen) { out.push('</div>'); qaOpen = false; } };
-  const newSec = (num, title) => {
-    closeQa(); if (open) out.push('</section>');
-    const id = 's' + (toc.length + 1); sub = 0;
-    faq = /常見問題|Q\s*&\s*A|FAQ/i.test(title);
-    toc.push({ id, num, title, subs: [] });
-    out.push('<section class="sec" id="' + id + '">' + (title ? '<h2 class="h1">' + (num ? '<span class="no">' + esc(num) + '</span>' : '') + esc(title) + '</h2>' : ''));
-    open = true;
-  };
+  const openSec = (html) => { closeQa(); if (open) out.push('</section>'); out.push('<section class="sec">' + (html || '')); open = true; };
+
+  // 分頁標題與所在位置（子分頁顯示上層分頁）
+  const path = []; let p = tab;
+  while (p && p.parentId) { p = order.find(t => t.id === p.parentId); if (p) path.unshift(p); }
+  out.push((path.length ? '<p class="crumb">' + path.map(x => esc(x.title)).join(' › ') + '</p>' : '') +
+           '<h2 class="pagehead">' + esc(tab.title) + '</h2>');
+
   for (let i = 0; i < blocks.length; i++){
     const b = blocks[i];
     if (b.type === 'title' || b.type === 'subtitle') continue;
-    if (b.type === 'h1') { const t = (b.text || '').trim(), m = t.match(CN); newSec(m ? m[1] : '', m ? m[2] : t); continue; }
-    if (!open) newSec('', '');
+    if (b.type === 'h1') {
+      const t = (b.text || '').trim();
+      if (/常見問題|Q\s*&\s*A|FAQ/i.test(t)) faq = true;
+      if (norm(t) === norm(tab.title)) continue; // 跟分頁同名的標題1不重複顯示（分頁名稱已經是頁面標題）
+      const m = t.match(CN);
+      openSec('<h2 class="h1" id="h' + i + '">' + (m ? '<span class="no">' + esc(m[1]) + '</span>' + esc(m[2]) : esc(t)) + '</h2>');
+      continue;
+    }
+    if (!open) openSec('');
     if (b.type === 'h2') {
-      closeQa(); sub++; const id = toc.at(-1).id + '-' + sub;
-      toc.at(-1).subs.push({ id, title: b.text });
-      out.push('<h3 class="h2" id="' + id + '">' + runs(b) + '</h3>');
+      closeQa(); out.push('<h3 class="h2">' + runs(b) + '</h3>');
     } else if (b.type === 'h3' || b.type === 'h4') {
       closeQa();
       if (faq) { out.push('<div class="qa"><h4 class="q">' + runs(b) + '</h4>'); qaOpen = true; }
@@ -86,27 +106,65 @@ function render(json){
     }
   }
   closeQa(); if (open) out.push('</section>');
+  if (blocks.length === 0) out.push('<section class="sec"><p class="lead">這個分頁目前沒有內容，請從目錄選擇其他分頁。</p></section>');
 
-  const named = toc.filter(t => t.title);
-  $('main').innerHTML = out.join('\n');
-  $('nav').innerHTML = named.map(t => '<li><a href="#' + t.id + '"><span class="no">' + esc(t.num) + '</span>' + esc(t.title) + '</a>' +
-    (t.subs.length ? '<ul>' + t.subs.map(s => '<li><a href="#' + s.id + '">' + esc(s.title) + '</a></li>').join('') + '</ul>' : '') + '</li>').join('');
-  $('chips').innerHTML = named.map(t => '<a href="#' + t.id + '">' + esc(t.num ? t.num + '、' : '') + esc(t.title) + '</a>').join('');
+  // 上一頁／下一頁
+  const k = order.indexOf(tab), prev = order[k - 1], next = order[k + 1];
+  if (prev || next) out.push('<nav class="pager" aria-label="換頁">' +
+    (prev ? '<a href="' + esc(tabUrl(prev.id)) + '" data-t="' + esc(prev.id) + '"><small>‹ 上一頁</small>' + esc(prev.title) + '</a>' : '<span></span>') +
+    (next ? '<a class="nx" href="' + esc(tabUrl(next.id)) + '" data-t="' + esc(next.id) + '"><small>下一頁 ›</small>' + esc(next.title) + '</a>' : '') + '</nav>');
+  return out.join('\n');
+}
 
+/* ---------- 左側：分頁樹（子分頁縮排），目前分頁底下列標題1 ---------- */
+function navHtml(parentId){
+  const kids = order.filter(t => (t.parentId || null) === parentId);
+  if (!kids.length) return '';
+  return kids.map(t => {
+    const isCur = t === curTab;
+    const hs = isCur ? headsOf(t) : [];
+    const sub = navHtml(t.id);
+    return '<li><a class="tab' + (isCur ? ' cur' : '') + '" href="' + esc(tabUrl(t.id)) + '" data-t="' + esc(t.id) + '"' + (isCur ? ' aria-current="page"' : '') + '>' + esc(t.title) + '</a>' +
+      (hs.length ? '<ul class="heads">' + hs.map(h => '<li><a href="#h' + h.i + '">' + esc(h.text) + '</a></li>').join('') + '</ul>' : '') +
+      (sub ? '<ul class="kids">' + sub + '</ul>' : '') + '</li>';
+  }).join('');
+}
+
+function showTab(id, opts = {}){
+  curTab = order.find(t => t.id === id) || order[0];
+  if (!curTab) return;
+  $('main').innerHTML = renderTab(curTab);
+  $('nav').innerHTML = navHtml(null);
+  $('chips').innerHTML = order.map(t => '<a href="' + esc(tabUrl(t.id)) + '" data-t="' + esc(t.id) + '"' + (t === curTab ? ' class="on"' : '') + '>' +
+    (t.level ? '› ' : '') + esc(t.title) + '</a>').join('');
+  const on = $('chips').querySelector('.on');
+  if (on) $('chips').scrollLeft = on.offsetLeft - ($('chips').clientWidth - on.offsetWidth) / 2;
+  document.title = curTab.title + '｜' + doc.manual.name + '｜' + doc.client.name;
+  if (opts.push) history.pushState({ t: curTab.id }, '', tabUrl(curTab.id, $('find').value.trim()));
+  heads = [...document.querySelectorAll('#main h2.h1[id]')];
+  headLinks = [...document.querySelectorAll('#nav .heads a')];
+  cur = -1;
+  watchImages();
+  const q = $('find').value.trim();
+  if (q) find(q, opts.keepScroll); else { clearMarks(); showOthers(''); $('cnt').textContent = ''; }
+  if (!opts.keepScroll && !(q && marks.length)) {
+    const h = opts.hash && document.getElementById(opts.hash);
+    if (h) h.scrollIntoView(); else window.scrollTo({ top: 0 });
+  }
+  onScroll();
+}
+
+function render(json, opts = {}){
+  doc = json;
+  order = json.tabs.map(t => Object.assign({}, t, { parentId: t.parentId || null }));
   $('client').textContent = json.client.name;
   $('docTitle').textContent = json.manual.name;
-  document.title = json.manual.name + '｜' + json.client.name;
   const sys = safeUrl(json.manual.systemUrl);
   $('sysBtn').hidden = !sys; if (sys) $('sysBtn').href = sys;
   $('sync').textContent = json.updatedAt ? '文件更新於 ' + new Date(json.updatedAt).toLocaleString('zh-TW') : '';
-  $('state').hidden = true; $('wrap').hidden = false; $('sbar').hidden = false; $('chips').hidden = !named.length;
-
-  secs = [...document.querySelectorAll('section.sec')];
-  navLinks = [...document.querySelectorAll('#nav>li>a')];
-  chipLinks = [...document.querySelectorAll('#chips a')];
-  cur = -1; onScroll();
-  watchImages();
-  if ($('find').value.trim()) find($('find').value);
+  $('state').hidden = true; $('wrap').hidden = false; $('sbar').hidden = false; $('chips').hidden = order.length < 2;
+  const want = opts.tab || new URLSearchParams(location.search).get('t');
+  showTab(order.some(t => t.id === want) ? want : (order[0] && order[0].id), { keepScroll: opts.keepScroll, hash: location.hash.slice(1) });
 }
 
 /* ---------- 截圖：捲到附近才用 AJAX 載入，同時最多 3 張 ---------- */
@@ -118,7 +176,7 @@ function watchImages(){
   if (!('IntersectionObserver' in window)) { boxes.forEach(enqueue); return; }
   io = new IntersectionObserver(entries => entries.forEach(e => {
     if (e.isIntersecting) { io.unobserve(e.target); enqueue(e.target); }
-  }), { rootMargin: '1600px 0px' }); // 提前約兩個畫面開始載
+  }), { rootMargin: '1600px 0px' });
   boxes.forEach(b => io.observe(b));
 }
 function enqueue(box){ queue.push({ box, g: gen }); pump(); }
@@ -130,14 +188,16 @@ function pump(){
     loadImage(box).finally(() => { active--; pump(); });
   }
 }
+const imgMemo = {};   // 換分頁再回來不用重抓
 function loadImage(box, retry = 1){
-  return fetch(API + '?' + new URLSearchParams({ cid: C, m: M, img: box.dataset.n }), { cache: 'no-store' })
+  const n = box.dataset.n, img = box.querySelector('img');
+  const done = src => { img.onload = () => { box.classList.remove('wait', 'err'); img.hidden = false; }; img.src = src; };
+  if (imgMemo[n]) { done(imgMemo[n]); return Promise.resolve(); }
+  return fetch(API + '?' + new URLSearchParams({ cid: C, m: M, img: n }), { cache: 'no-store' })
     .then(r => r.json())
     .then(j => {
       if (!j.src || !/^data:image\//.test(j.src)) throw new Error(j.error || 'no image');
-      const img = box.querySelector('img');
-      img.onload = () => { box.classList.remove('wait', 'err'); img.hidden = false; };
-      img.src = j.src;
+      imgMemo[n] = j.src; done(j.src);
     })
     .catch(() => {
       if (retry > 0) return loadImage(box, retry - 1);
@@ -145,18 +205,35 @@ function loadImage(box, retry = 1){
     });
 }
 
-/* ---------- 手冊內搜尋：標出所有符合的字，可上下跳 ---------- */
+/* ---------- 搜尋：這一頁標出所有符合處；其他分頁有的也列出來 ---------- */
 let marks = [], at = -1;
 function clearMarks(){
   document.querySelectorAll('#main mark').forEach(m => m.replaceWith(document.createTextNode(m.textContent)));
   $('main').normalize(); marks = []; at = -1;
 }
-function find(q){
+function blockText(b){ return b.type === 'table' ? (b.rows || []).map(r => r.join(' ')).join(' ') : (b.text || ''); }
+function countIn(tab, lq){
+  let n = 0;
+  tab.blocks.forEach(b => { const t = blockText(b).toLowerCase(); let i = 0; while ((i = t.indexOf(lq, i)) >= 0) { n++; i += lq.length; } });
+  return n;
+}
+function showOthers(q){
+  if (!q || !doc) { $('others').hidden = true; $('others').innerHTML = ''; return; }
+  const lq = q.toLowerCase();
+  const list = order.filter(t => t !== curTab).map(t => ({ t, n: countIn(t, lq) })).filter(x => x.n);
+  $('others').hidden = !list.length;
+  $('others').innerHTML = list.length ? '其他分頁也有：' + list.map(x =>
+    '<a href="' + esc(tabUrl(x.t.id, q)) + '" data-t="' + esc(x.t.id) + '">' + esc(x.t.title) + ' <b>' + x.n + '</b></a>').join('') : '';
+}
+function find(q, keepScroll){
   clearMarks();
   q = q.trim();
+  showOthers(q);
   if (!q) { $('cnt').textContent = ''; $('prev').disabled = $('next').disabled = true; return; }
   const lq = q.toLowerCase();
-  const walker = document.createTreeWalker($('main'), NodeFilter.SHOW_TEXT, { acceptNode: n => n.nodeValue.toLowerCase().includes(lq) ? 1 : 2 });
+  const walker = document.createTreeWalker($('main'), NodeFilter.SHOW_TEXT, {
+    acceptNode: n => n.parentElement.closest('.pager') ? 2 : n.nodeValue.toLowerCase().includes(lq) ? 1 : 2
+  });
   const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
   nodes.forEach(n => {
     const s = n.nodeValue, low = s.toLowerCase(), frag = document.createDocumentFragment();
@@ -169,7 +246,10 @@ function find(q){
     frag.append(s.slice(last)); n.replaceWith(frag);
   });
   $('prev').disabled = $('next').disabled = marks.length < 2;
-  if (marks.length) go(0); else $('cnt').textContent = '0 筆';
+  if (marks.length) {
+    if (keepScroll) { at = 0; marks[0].classList.add('cur'); $('cnt').textContent = '1 / ' + marks.length; }
+    else go(0);
+  } else $('cnt').textContent = '這頁 0 筆';
 }
 function go(k){
   if (!marks.length) return;
@@ -180,19 +260,24 @@ function go(k){
   $('cnt').textContent = (at + 1) + ' / ' + marks.length;
 }
 
-/* ---------- 只綁一次的事件 ---------- */
-let secs = [], navLinks = [], chipLinks = [], cur = -1;
+/* ---------- 捲動：目錄標出目前讀到的大標題 ---------- */
+let heads = [], headLinks = [], cur = -1;
 function onScroll(){
   $('totop').classList.toggle('show', scrollY > 600);
-  let i = 0; for (let k = 0; k < secs.length; k++) if (secs[k].getBoundingClientRect().top < 140) i = k;
-  if (i !== cur) {
-    cur = i;
-    navLinks.forEach((a, k) => { a.classList.toggle('on', k === i); a.parentElement.classList.toggle('open', k === i); });
-    chipLinks.forEach((a, k) => { a.classList.toggle('on', k === i); if (k === i) { const c = a.parentElement; c.scrollLeft = a.offsetLeft - (c.clientWidth - a.offsetWidth) / 2; } });
-  }
+  let i = -1; for (let k = 0; k < heads.length; k++) if (heads[k].getBoundingClientRect().top < 140) i = k;
+  if (i !== cur) { cur = i; headLinks.forEach((a, k) => a.classList.toggle('on', k === i)); }
 }
 addEventListener('scroll', onScroll, { passive: true });
 $('totop').addEventListener('click', () => window.scrollTo({ top: 0 }));
+
+/* ---------- 換分頁（不重新整理頁面，網址會跟著變，可直接分享） ---------- */
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[data-t]');
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0 || !doc) return;
+  e.preventDefault();
+  showTab(a.dataset.t, { push: true });
+});
+addEventListener('popstate', () => { if (doc) showTab(new URLSearchParams(location.search).get('t') || order[0].id); });
 
 let timer;
 $('find').addEventListener('input', e => { clearTimeout(timer); timer = setTimeout(() => find(e.target.value), 250); });
@@ -224,9 +309,9 @@ function fail(title, msg){
 if (!C || !M) fail('連結不完整', '請從我們提供給貴公司的專屬連結進入。');
 else if (!API || /PASTE_/.test(API)) fail('網站尚未設定', 'config.js 還沒有填入 API 網址。');
 else {
-  if (Q0) $('find').value = Q0;
+  const q0 = P.get('q'); if (q0) $('find').value = q0;
   const cached = store.get(STORE);
-  if (cached && cached.tabs) {
+  if (cached && cached.tabs && cached.manual) {
     render(cached);
     $('sync').textContent += '（檢查更新中…）';
   }
@@ -237,13 +322,11 @@ else {
       if (!json.tabs || !json.tabs.length) return fail('沒有內容', '這份手冊目前沒有內容。');
       store.set(STORE, json);
       if (!cached || cached.updatedAt !== json.updatedAt) {
-        const y = scrollY;
-        render(json);
-        if (cached) window.scrollTo({ top: y });
+        Object.keys(imgMemo).forEach(k => delete imgMemo[k]);   // 文件改過，截圖編號可能變了
+        render(json, { tab: curTab && curTab.id, keepScroll: !!cached });
       } else {
         $('sync').textContent = '文件更新於 ' + new Date(json.updatedAt).toLocaleString('zh-TW');
       }
-      if (!cached && !Q0 && location.hash) { const t = document.getElementById(location.hash.slice(1)); if (t) t.scrollIntoView(); }
     })
     .catch(err => {
       if (cached) $('sync').textContent = $('sync').textContent.replace('（檢查更新中…）', '（目前離線，顯示上次的內容）');
