@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>操作手冊</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in">
+ <div class="ttl"><div class="brand"><a class="back" id="back" href="#">‹ 全部手冊</a>　<span id="client"></span></div><h1 id="docTitle">操作手冊</h1></div>
+ <a class="btn" id="sysBtn" href="#" target="_blank" rel="noopener" hidden>前往系統</a>
+</div></header>
+
+<div class="sbar" id="sbar" hidden><div class="in">
+  <input id="find" type="search" placeholder="搜尋這份手冊…" aria-label="搜尋這份手冊">
+  <span class="cnt" id="cnt" aria-live="polite"></span>
+  <button class="ib" id="prev" type="button" aria-label="上一個結果" disabled>↑</button>
+  <button class="ib" id="next" type="button" aria-label="下一個結果" disabled>↓</button>
+</div></div>
+<div class="chips" id="chips" hidden></div>
+
+<div class="state" id="state"><div><div class="spin"></div>正在讀取最新手冊內容…</div></div>
+<div class="wrap" id="wrap" hidden>
+<nav class="toc" aria-label="目錄"><p>目錄</p><ul id="nav"></ul><div class="sync" id="sync"></div></nav>
+<main id="main"></main>
+</div>
+<footer>內容以最新公告為準</footer>
+<button class="totop" id="totop" type="button" aria-label="回到頂端">↑</button>
+<div class="lb" id="lb" role="dialog" aria-label="放大圖片"><img alt=""></div>
+
+<script src="config.js"></script>
+<script src="manual.js"></script>
+</body>
+</html>

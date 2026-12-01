@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>操作手冊</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in">
+ <div class="ttl"><div class="brand" id="client">操作手冊</div><h1>操作手冊</h1></div>
+</div></header>
+
+<div class="state" id="state"><div><div class="spin"></div>正在讀取手冊清單…</div></div>
+
+<div class="portal" id="portal" hidden>
+  <form class="psearch" id="sform" role="search">
+    <input id="q" type="search" placeholder="搜尋所有手冊內容，例如：補打卡、加班" aria-label="搜尋所有手冊內容">
+    <button type="submit">搜尋</button>
+  </form>
+  <section id="results" hidden>
+    <h2 class="sect" id="rtitle"></h2>
+    <div class="hits" id="hits"></div>
+  </section>
+  <section>
+    <h2 class="sect">全部手冊</h2>
+    <div class="cards" id="cards"></div>
+  </section>
+</div>
+
+<footer>內容以最新公告為準</footer>
+
+<script src="config.js"></script>
+<script src="index.js"></script>
+</body>
+</html>
