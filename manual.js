@@ -176,7 +176,7 @@ function showTab(id, opts = {}){
   if (q) find(q, opts.keepScroll); else { clearMarks(); showOthers(''); $('cnt').textContent = ''; }
   if (!opts.keepScroll && !(q && marks.length)) {
     const h = opts.hash && document.getElementById(opts.hash);
-    if (h) h.scrollIntoView(); else window.scrollTo({ top: 0 });
+    if (h) h.scrollIntoView({ behavior: 'instant' }); else window.scrollTo({ top: 0, behavior: 'instant' });
   }
   onScroll();
 }
@@ -305,11 +305,11 @@ document.addEventListener('click', e => {
   openQn(false);
   const h = a.dataset.h;
   if (h && curTab && a.dataset.t === curTab.id) {        // 同一頁：直接捲過去
-    const el = document.getElementById(h); if (el) el.scrollIntoView();
+    const el = document.getElementById(h); if (el) el.scrollIntoView({ behavior: 'instant' });
     return;
   }
   showTab(a.dataset.t, { push: true, hash: h });
-  if (h) { const el = document.getElementById(h); if (el) el.scrollIntoView(); }
+  if (h) { const el = document.getElementById(h); if (el) el.scrollIntoView({ behavior: 'instant' }); }
 });
 addEventListener('popstate', () => { if (doc) showTab(new URLSearchParams(location.search).get('t') || order[0].id); });
 
