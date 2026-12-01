@@ -133,6 +133,13 @@ function navHtml(parentId){
   }).join('');
 }
 
+/* 捲到某個元素：自己算位置（扣掉固定在上方的搜尋列），不依賴 scrollIntoView */
+function jumpTo(el){
+  if (!el) return;
+  const bar = $('sbar'), barH = bar && getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().height : 0;
+  window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + scrollY - barH - 12), behavior: 'instant' });
+}
+
 /* ---------- 快速導覽：所有分頁（含子分頁）＋各自的標題1，點了直接跳 ---------- */
 function quickNavHtml(){
   return order.map(t => {
@@ -176,7 +183,7 @@ function showTab(id, opts = {}){
   if (q) find(q, opts.keepScroll); else { clearMarks(); showOthers(''); $('cnt').textContent = ''; }
   if (!opts.keepScroll && !(q && marks.length)) {
     const h = opts.hash && document.getElementById(opts.hash);
-    if (h) h.scrollIntoView({ behavior: 'instant' }); else window.scrollTo({ top: 0, behavior: 'instant' });
+    if (h) jumpTo(h); else window.scrollTo({ top: 0, behavior: 'instant' });
   }
   onScroll();
 }
@@ -283,7 +290,7 @@ function go(k){
   if (at >= 0 && marks[at]) marks[at].classList.remove('cur');
   at = (k + marks.length) % marks.length;
   marks[at].classList.add('cur');
-  marks[at].scrollIntoView({ block: 'center' });
+  const r = marks[at].getBoundingClientRect(); window.scrollTo({ top: Math.max(0, r.top + scrollY - innerHeight / 2), behavior: 'instant' });
   $('cnt').textContent = (at + 1) + ' / ' + marks.length;
 }
 
@@ -299,17 +306,21 @@ $('totop').addEventListener('click', () => window.scrollTo({ top: 0 }));
 
 /* ---------- 換分頁（不重新整理頁面，網址會跟著變，可直接分享） ---------- */
 document.addEventListener('click', e => {
+  const local = e.target.closest('a[href^="#h"]');          // 本頁大標題、左側目錄的標題1
+  if (local && e.button === 0 && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault(); jumpTo(document.getElementById(local.getAttribute('href').slice(1))); return;
+  }
   const a = e.target.closest('a[data-t]');
   if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0 || !doc) return;
   e.preventDefault();
   openQn(false);
   const h = a.dataset.h;
   if (h && curTab && a.dataset.t === curTab.id) {        // 同一頁：直接捲過去
-    const el = document.getElementById(h); if (el) el.scrollIntoView({ behavior: 'instant' });
+    jumpTo(document.getElementById(h));
     return;
   }
   showTab(a.dataset.t, { push: true, hash: h });
-  if (h) { const el = document.getElementById(h); if (el) el.scrollIntoView({ behavior: 'instant' }); }
+  if (h) { jumpTo(document.getElementById(h)); }
 });
 addEventListener('popstate', () => { if (doc) showTab(new URLSearchParams(location.search).get('t') || order[0].id); });
 
