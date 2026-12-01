@@ -107,3 +107,4 @@ mark.cur{background:var(--orange);color:#fff}
 .lead{color:var(--mute);margin:0}
 h2.sect{font-size:20px;margin:0 0 12px;color:var(--navy2)}
 @media (min-width:901px){nav.toc{top:84px;max-height:calc(100vh - 104px)}html{scroll-padding-top:90px}}
+.chips{scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
