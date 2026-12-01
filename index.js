@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const C = new URLSearchParams(location.search).get('c') || '';
-const api = params => fetch(window.MANUAL_API + '?' + new URLSearchParams(Object.assign({ c: C }, params)), { cache: 'no-store' })
+const api = params => fetch(window.MANUAL_API + '?' + new URLSearchParams(Object.assign({ cid: C }, params)), { cache: 'no-store' })
   .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
 const link = (m, q) => 'manual.html?' + new URLSearchParams(Object.assign({ c: C, m }, q ? { q } : {}));
 

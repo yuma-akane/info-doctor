@@ -163,7 +163,7 @@ function fail(title, msg){
 
 if (!C || !M) fail('連結不完整', '請從我們提供給貴公司的專屬連結進入。');
 else if (!window.MANUAL_API || /PASTE_/.test(window.MANUAL_API)) fail('網站尚未設定', 'config.js 還沒有填入 API 網址。');
-else fetch(window.MANUAL_API + '?' + new URLSearchParams({ c: C, m: M }), { cache: 'no-store' })
+else fetch(window.MANUAL_API + '?' + new URLSearchParams({ cid: C, m: M }), { cache: 'no-store' })
   .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
   .then(json => {
     if (json.error) return fail('無法開啟', json.error);
