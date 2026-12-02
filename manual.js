@@ -66,9 +66,6 @@ function renderTab(tab){
   while (p && p.parentId) { p = order.find(t => t.id === p.parentId); if (p) path.unshift(p); }
   out.push((path.length ? '<p class="crumb">' + path.map(x => esc(x.title)).join(' › ') + '</p>' : '') +
            '<h2 class="pagehead">' + esc(tab.title) + '</h2>');
-  const hs = headsOf(tab);
-  if (hs.length > 1) out.push('<nav class="jump" aria-label="本頁大標題"><span>本頁：</span>' +
-    hs.map(h => '<a href="#h' + h.i + '">' + esc(h.text) + '</a>').join('') + '</nav>');
 
   for (let i = 0; i < blocks.length; i++){
     const b = blocks[i];
