@@ -39,7 +39,8 @@ function figure(b){
   if (/^data:image\//.test(b.src || ''))
     return '<figure><button class="zoom" type="button" aria-label="放大圖片"><img src="' + esc(b.src) + '" alt="系統畫面截圖"></button></figure>';
   if (!(b.n >= 0)) return '';
-  return '<figure><button class="zoom wait" type="button" aria-label="放大圖片" data-n="' + Number(b.n) + '"' + ratio + '><img alt="系統畫面截圖" hidden></button></figure>';
+  const h = /^[0-9a-f]{32}$/.test(b.h || '') ? ' data-h="' + b.h + '"' : '';
+  return '<figure><button class="zoom wait" type="button" aria-label="放大圖片" data-n="' + Number(b.n) + '"' + h + ratio + '><img alt="系統畫面截圖" hidden></button></figure>';
 }
 
 /* ---------- 一個分頁 = 一頁 ---------- */
@@ -242,21 +243,60 @@ function pump(){
     loadImage(box).finally(() => { active--; pump(); });
   }
 }
-const imgMemo = {};   // 換分頁再回來不用重抓
-function loadImage(box, retry = 1){
-  const n = box.dataset.n, img = box.querySelector('img');
-  const done = src => { img.onload = () => { box.classList.remove('wait', 'err'); img.hidden = false; }; img.src = src; };
-  if (imgMemo[n]) { done(imgMemo[n]); return Promise.resolve(); }
-  return fetch(API + '?' + new URLSearchParams({ cid: C, m: M, img: n }), { cache: 'no-store' })
-    .then(r => r.json())
-    .then(j => {
-      if (!j.src || !/^data:image\//.test(j.src)) throw new Error(j.error || 'no image');
-      imgMemo[n] = j.src; done(j.src);
+/* 截圖存在瀏覽器（IndexedDB）：用截圖的內容指紋當鑰匙，下次打開不用再跟伺服器要；
+   文件改了但截圖沒變，也照樣沿用。瀏覽器不支援或被禁用時，就直接向伺服器要。 */
+const imgDB = (() => {
+  let dbp = null;
+  const open = () => dbp || (dbp = new Promise((res, rej) => {
+    if (!('indexedDB' in window)) return rej(new Error('no idb'));
+    const r = indexedDB.open('manual-images', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('img');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  }));
+  const req = (mode, fn) => open().then(db => new Promise((res) => {
+    const tx = db.transaction('img', mode), q = fn(tx.objectStore('img'));
+    tx.oncomplete = () => res(q && q.result); tx.onerror = tx.onabort = () => res(null);
+  })).catch(() => null);
+  return {
+    get: k => req('readonly', st => st.get(k)),
+    set: (k, v) => req('readwrite', st => st.put(v, k)),
+    // 刪掉這份手冊已經用不到的截圖
+    prune: (prefix, keep) => req('readwrite', st => {
+      const q = st.openKeyCursor();
+      q.onsuccess = () => { const c = q.result; if (!c) return; const k = String(c.key);
+        if (k.startsWith(prefix) && !keep.has(k)) st.delete(c.key); c.continue(); };
+      return null;
     })
-    .catch(() => {
-      if (retry > 0) return loadImage(box, retry - 1);
-      box.classList.add('err'); box.dataset.msg = '圖片載入失敗，點一下重試';
-    });
+  };
+})();
+const IMG_KEY = h => C + '|' + M + '|' + h;
+const imgMemo = {};   // 這次開頁面已經載過的（換分頁再回來不用再讀）
+
+function loadImage(box, retry = 1){
+  const n = box.dataset.n, h = box.dataset.h, img = box.querySelector('img');
+  const memoKey = h || ('n' + n);
+  const done = src => { img.onload = () => { box.classList.remove('wait', 'err'); img.hidden = false; }; img.src = src; };
+  if (imgMemo[memoKey]) { done(imgMemo[memoKey]); return Promise.resolve(); }
+  const fromDB = h ? imgDB.get(IMG_KEY(h)) : Promise.resolve(null);
+  return fromDB.then(src => {
+    if (src) { imgMemo[memoKey] = src; done(src); return; }
+    return fetch(API + '?' + new URLSearchParams({ cid: C, m: M, img: n }), { cache: 'no-store' })
+      .then(r => r.json())
+      .then(j => {
+        if (!j.src || !/^data:image\//.test(j.src)) throw new Error(j.error || 'no image');
+        const key = j.h || h;
+        imgMemo[key || memoKey] = j.src; done(j.src);
+        if (key) imgDB.set(IMG_KEY(key), j.src);
+      });
+  }).catch(() => {
+    if (retry > 0) return loadImage(box, retry - 1);
+    box.classList.add('err'); box.dataset.msg = '圖片載入失敗，點一下重試';
+  });
+}
+function pruneImages(json){
+  if (!json.imgs || !json.imgs.length) return;
+  imgDB.prune(C + '|' + M + '|', new Set(json.imgs.map(IMG_KEY)));
 }
 
 /* ---------- 搜尋：這一頁標出所有符合處；其他分頁有的也列出來 ---------- */
@@ -394,8 +434,9 @@ else {
       if (json.error) { store.set(STORE, null); return fail('無法開啟', json.error); }
       if (!json.tabs || !json.tabs.length) return fail('沒有內容', '這份手冊目前沒有內容。');
       store.set(STORE, json);
+      pruneImages(json);
       if (!cached || cached.updatedAt !== json.updatedAt) {
-        Object.keys(imgMemo).forEach(k => delete imgMemo[k]);   // 文件改過，截圖編號可能變了
+        Object.keys(imgMemo).filter(k => k[0] === 'n').forEach(k => delete imgMemo[k]);   // 舊格式用編號當鑰匙，文件改過就作廢
         render(json, { tab: curTab && curTab.id, keepScroll: !!cached });
       } else {
         $('sync').textContent = '文件更新於 ' + new Date(json.updatedAt).toLocaleString('zh-TW');
