@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+    <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta charset="big-5">
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
+        <script src="https://ajax.googleapis.com/ajax/libs/jquery/1.11.3/jquery.min.js"></script>
+        <script src="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/js/bootstrap.min.js"></script>
+        <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap.min.css">
+        <!-- <script src="../dist/js/jquery.min.js"></script> -->
+        <script src="js/mo.js"></script>
+        <link rel="shortcut icon" type="image/png" href="../images/favicon.png">
+        <title>生產日報表</title>
+        <style>
+            h2{text-align: center;}
+            h3, h4{font-weight: bold;}
+            .form{
+                margin: 10% auto 10% auto;
+                max-width: 60%;
+            }
+            .form-row{
+                display: flex;
+                flex: 1 1 300px;
+                box-sizing: border-box;
+                padding: 5px;
+                gap: 5px;
+                border-bottom: 1px solid black;
+            }
+            .no-border{
+                border-bottom: none;
+            }
+            .div1, .div2, .div3, .div4, .div5, .div6 .div7{
+                display: flex;
+                flex-wrap: wrap;
+            }
+            .div7{
+                flex-direction: column;
+                flex-wrap: nowrap;
+            }
+            .form-row-h4{
+                flex: 0 0 100%;
+                padding: 5px;
+                gap: 5px;
+                background-color: rgb(200, 200, 200);
+            }
+            .form-label{
+                display: flex;
+                width: 180px;
+                font-weight:bold;
+                flex-shrink: 0;
+            }
+            .form-input{
+                flex: 1 1 auto;
+                min-width: 0;
+            }
+            .form-input input{
+                flex:  0 1 auto;
+                min-width: 0;
+                box-sizing: border-box;
+            }
+            .form-group{
+                display: flex;
+                flex: 0 1 auto;
+                gap: 8px;
+                min-width: 0;
+                align-items: center;
+            }
+            .form-group input:last-child(){
+                display: none;
+                flex: 0 1 auto;
+                min-width: 0;
+            }
+            input:not([name="m01_03_inv"]), select{
+                max-width: 170px !important;
+            }
+            input[name="m01_03_inv"]{
+                min-width: 350px !important;
+            }
+            select, input[type="date"]{
+                max-height: 30px !important;
+            }
+            input[type="date"]{
+                width: 100px;
+            }
+            #time1, #time2, #time3{
+                flex-wrap: nowrap;
+            }
+            .time1{
+                width: 25px;
+            }
+            .time2{
+                width: 35px;
+            }
+            .label1 span{
+                font-size: 11px;
+                position: relative;
+                top: 3px;
+            }
+            .label2{
+                flex-direction: column;
+            }
+            .label2 span{
+                font-size: 11px;
+            }
+            .label3{
+                width: 56px;
+            }
+            .textarea7-1{
+                width: 475px;
+                resize: vertical;
+                white-space: pre-wrap;
+                overflow-wrap: break-word;
+                overflow: hidden;
+            }
+            input[type="number"] {
+                appearance: textfield;
+                -moz-appearance: textfield;
+            }
+            input[type="number"]::-webkit-inner-spin-button,
+            input[type="number"]::-webkit-outer-spin-button {
+                -webkit-appearance: none;
+                margin: 0;
+            }
+
+            @media screen and (max-width:767px){
+                .form{
+                    max-width: 98%;
+                }
+                .form-row{
+                    flex-direction:column;
+                }
+                .form-row > *{
+                    align-items: flex-start;
+                }
+                .form-group{
+                    flex-direction: row;
+                }
+            }
+            @media screen and (min-width:768px) and (max-width:991px) {
+                .form{
+                    max-width: 90%;
+                }
+            }
+            @media screen and (min-width:992px) and (max-width:1199px) {
+                .form{
+                    max-width: 70%;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <form class="form" id="myform" method="post">
+            <input type="hidden" name="btn" id="btn_sel">
+            <h3>滾壓</h3>
+            <div class="div1">
+            <div class="form-row">
+                <label class="form-label">生產日期(年/月/日):</label>
+                <input type="date" class="today" name="date1-1" disabled>
+            </div>
+            <div class="form-row">
+                <label class="form-label">製單單號</label>
+                <div class="form-input"><input type="text" id="m_no" name="m_no" disabled></div>
+            </div>
+            <div class="form-row">
+                <label class="form-label">品名規格</label>
+                <div class="form-input"><input type="text" id="m01_03_inv" name="m01_03_inv" disabled></div>
+            </div>
+            <div class="form-row">
+                <label class="form-label">工作時間(起迄)</label>
+                <div class="form-group">
+                    <input type="date" name="m08-08">
+                    <div class="form-input" id="time1">
+                        <input type="number" class="time1" name="m08-shh" min="0" max="99" placeholder="時" value="0"> ：
+                        <input type="number" class="time1" name="m08-smm" min="0" max="99" placeholder="分" value="0">
+                    </div>
+                    ~
+                    <div class="form-input" id="time2">
+                        <input type="number" class="time1" name="m08-ehh" min="0" max="99" placeholder="時" value="0"> ：
+                        <input type="number" class="time1" name="m08-emm" min="0" max="99" placeholder="分" value="0">
+                    </div>
+                    <div class="form-input" id="time3">
+                        <label style="min-width: 30px;">工時</label>
+                        <input type="number" class="time2" name="m08-09" min="0" max="999" value="0">
+                    </div>
+                </div>
+            </div>
+            <div class="form-row">
+                <label class="form-label">製程完工數量(M)</label>
+                <div class="form-input"><input type="text" class="decimal-input" name="m08-18" step="0.01" value="0.00"></div>
+            </div>
+            <div class="form-row">
+                <label class="form-label">損耗數量(M)</label>
+                <div class="form-input"><input type="text" class="decimal-input" name="m08-16" step="0.01" value="0.00"></div>
+            </div>
+            <div class="form-row">
+                <label class="form-label">製程累計數量</label>
+                <div class="form-input"><input type="text" name="input1-1" step="0.01" id="m08_18_amt" disabled></div>
+            </div>
+            <div class="form-row">
+                <label class="form-label">機台</label>
+                <select name="select1-1" id="select1-1"></select>
+            </div>
+            <div class="form-row">
+                <label class="form-label label1">滾壓Shim使用量<span>(SET)/異常原因</span></label>
+                <div class="form-group">
+                    <div class="form-input"><input type="text" name="input1-2"></div>
+                    <div class="form-input">
+                        <input type="checkbox" name="checkbox1-1" id="checkbox1-1" value="凸點">
+                        <label for="checkbox1-1" class="label3">凸點</label>
+                        <input type="checkbox" name="checkbox1-2" id="checkbox1-2" value="凹點">
+                        <label for="checkbox1-2">凹點</label>
+                        <br>
+                        <input type="checkbox" name="checkbox1-3" id="checkbox1-3" value="尺寸裁錯">
+                        <label for="checkbox1-3">尺寸裁錯</label>
+                        <input type="checkbox" name="checkbox1-4" id="checkbox1-4" value="折到">
+                        <label for="checkbox1-4">折到</label>
+                    </div>
+                </div>
+            </div>
+            </div>
+            <div class="div2">
+            <div class="form-row-h4">
+                <h4>核對製單</h4>
+            </div>
+            <div class="form-row">
+                <label class="form-label">膜料種類</label>
+                <div class="form-input">
+                    <div  style="border-bottom: 1px solid black;margin-bottom: 5px;">
+                    <label style="min-width: 70px;">廠牌</label>
+                    <select name="select2-1" id="select2-1">
+                        <option value="九星">九星</option>
+                        <option value="岱稜">岱稜</option>
+                        <option value="農寶">農寶</option>
+                    </select>
+                    </div>
+                    <div  style="border-bottom: 1px solid black;margin-bottom: 5px;">
+                    <label style="min-width: 70px;">膜料規格</label>
+                    <input type="text" name="input2-1">
+                    </div>
+                    <div>
+                    <label style="min-width: 70px;">厚度(um)</label>
+                    <input type="text" name="input2-2">
+                    </div>
+                </div>
+            </div>
+            <div class="form-row">
+                <label class="form-label label2">核對刀模圖<span>(圖形, 接版尺寸, 方向)</span></label>
+                <div class="form-group">
+                    <select name="select2-2" id="select2-2">
+                        <option value="正常">正常</option>
+                        <option value="異常">異常</option>
+                    </select>
+                    <input type="text" class="select-input" readonly name="input2-3">
+                </div>
+            </div>
+            </div>
+            <div class="div3">
+            <div class="form-row-h4">
+                <h4>核對前製程</h4>
+            </div>
+            <div class="form-row">
+                <label class="form-label label2">滾壓版厚標準<span>大版規格38~60 &#181;m</span><span>小版規格40~65 &#181;m</span></label>
+                <div class="form-group">
+                    <select name="select3-1" id="select3-1">
+                        <option value="正常">正常</option>
+                        <option value="異常">異常</option>
+                    </select>
+                    <input type="text" class="select-input" readonly name="input3-1">
+                </div>
+            </div>
+            <div class="form-row">
+                <label class="form-label label2">凹凸點檢查，拆版，燒焦<span>(不可有)</span>正版方向</label>
+                <div class="form-group">
+                    <select name="select3-2" id="select3-2">
+                        <option value="正常">正常</option>
+                        <option value="異常">異常</option>
+                    </select>
+                    <input type="text" class="select-input" readonly name="input3-2">
+                </div>
+            </div>
+            </div>
+            <div class="div4">
+            <div class="form-row-h4">
+                <h4>機器檢查</h4>
+            </div>
+            <div class="form-row">
+                <label class="form-label">滾壓機台</label>
+                <div class="form-group">
+                    <select name="select4-1" id="select4-1">
+                        <option value="E01">E01</option>
+                        <option value="E04">E04</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-row">
+                <label class="form-label">溫度控制檢查</label>
+                <div class="form-group">
+                    <select name="select4-2" id="select4-2">
+                        <option value="正常">正常</option>
+                        <option value="異常">異常</option>
+                    </select>
+                    <input type="text" class="select-input" readonly name="input4-1">
+                </div>
+            </div>
+            <div class="form-row">
+                <label class="form-label">前張力/後張力kg</label>
+                <div class="form-group">
+                    <div class="form-input"><input type="text" name="input4-2"></div>
+                    <div class="form-input"><input type="text" name="input4-3"></div>
+                </div>
+            </div>
+            <div class="form-row">
+                <label class="form-label">主動輪周長</label>
+                <div class="form-group">
+                    <select name="select4-3" id="select4-3">
+                        <option value="1">1E04 *303.48mm</option>
+                        <option value="2">1E04 *152mm(180度)</option>
+                        <option value="3">1E04 *383.4mm</option>
+                        <option value="4">1E01 *152mm(360度)</option>
+                        <option value="5">1E01 *158mm(360度)</option>
+                        <option value="6">1E01 *150mm(180度)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-row">
+                <label class="form-label label2">架版檢查<span>對位尾線相接&le;0.3mm</span></label>
+                <div class="form-group">
+                    <select name="select4-4" id="select4-4">
+                        <option value="正常">正常</option>
+                        <option value="異常">異常</option>
+                    </select>
+                    <input type="text" class="select-input" readonly name="input4-4">
+                </div>
+            </div>
+            </div>
+            <div class="div5">
+            <div class="form-row-h4">
+                <h4>首末件檢查</h4>
+            </div>
+            <div class="form-row">
+                <label class="form-label label2">無髒點、無壓印不明<span>(圖面0髒點)&nbsp;(不可有)</span></label>
+                <div class="form-group">
+                    <select name="select5-1" id="select5-1">
+                        <option value="正常">正常</option>
+                        <option value="異常">異常</option>
+                    </select>
+                    <input type="text" class="select-input" readonly name="input5-1">
+                </div>
+            </div>
+            <div class="form-row">
+                <label class="form-label">核對透明片or網片</label>
+                <div class="form-group">
+                    <select name="select5-2" id="select5-2">
+                        <option value="有">有</option>
+                        <option value="沒有">沒有</option>
+                    </select>
+                    <input type="text" class="select-input" readonly name="input5-2">
+                </div>
+            </div>
+            <div class="form-row">
+                <label class="form-label">樣品比對</label>
+                <div class="form-group">
+                    <select name="select5-3" id="select5-3">
+                        <option value="有">有</option>
+                        <option value="沒有">沒有</option>
+                    </select>
+                    <input type="text" class="select-input" readonly name="input5-3">
+                </div>
+            </div>
+            <div class="form-row">
+                <label class="form-label">周長(mm)<br>標準+0.3-0.2/取樣420 ±50</label>
+                <div class="form-group">
+                    <div class="form-input"><input type="text" name="input5-4"></div>
+                    <div class="form-input"><input type="text" name="input5-5"></div>
+                </div>
+            </div>
+            </div>
+            <div class="div6">
+            <div class="form-row-h4">
+                <h4>製程中檢查</h4>
+            </div>
+            <div class="form-row">
+                <label class="form-label label2">空白區數據/電眼數據<span>銀色7000▲3000▼</span><span>透明3400▲2000▼</span></label>
+                <div class="form-group">
+                    <div class="form-input"><input type="text" name="input6-1"></div>
+                    <div class="form-input"><input type="text" name="input6-2"></div>
+                </div>
+            </div>
+            <div class="form-row">
+                <label class="form-label">生產速度_M/分</label>
+                <div class="form-input"><input type="text" name="input6-3"></div>
+            </div>
+            <div class="form-row">
+                <label class="form-label label2">生產壓力kg/cm2<span>1號機24~34 4號機10~28</span></label>
+                <div class="form-input"><input type="text" name="input6-4"></div>
+            </div>
+            <div class="form-row">
+                <label class="form-label">生產溫度 (°C)<br>設定溫度/量測溫度<br>(-5&le;設定-實際)&le;10</label>
+                <div class="form-group">
+                    <div class="form-input"><input type="text" name="input6-5"></div>
+                    <div class="form-input"><input type="text" name="input6-6"></div>
+                </div>
+            </div>
+            </div>
+            <div class="div7">
+            <div class="form-row">
+                <label class="form-label">異常狀況</label>
+                <div class="form-group">
+                    <div class="form-input">
+                        <input type="checkbox" name="checkbox7-1" id="checkbox7-1" value="滾壓偏移">
+                        <label for="checkbox7-1">滾壓偏移</label>
+                        <input type="checkbox" name="checkbox7-2" id="checkbox7-2" value="暗區">
+                        <label for="checkbox7-2">暗區</label>
+                        <input type="checkbox" name="checkbox7-3" id="checkbox7-3" value="無異常">
+                        <label for="checkbox7-3">無異常</label>
+                        <br>
+                        <input type="checkbox" name="checkbox7-4" id="checkbox7-4" value="髒點">
+                        <label for="checkbox7-4" class="label3">髒點</label>
+                        <input type="checkbox" name="checkbox7-5" id="checkbox7-5" value="皺褶">
+                        <label for="checkbox7-5">皺褶</label>
+                    </div>
+                </div>
+            </div>
+            <div class="form-row">
+                <label class="form-label">生產人員(製表人員)簽章</label>
+                <div class="form-input"><input type="text" id="m_user_name" disabled></div>
+            </div>
+            <div class="form-row">
+                <label class="form-label">其他備註事項</label>
+                <textarea name="textarea" class="textarea7-1" id="textarea7-1" rows="5"></textarea>
+            </div>
+            </div>
+            <div class="div8">
+            <input class="btn btn-primary" id="btn-ok" type="button" style="font-size: 18px; margin-top: 10px;" onclick="askForSubmit('A')" value="送出">
+            </div>
+        </form>
+        <script>
+            /*預設日期為當天*/
+            document.querySelector(".today").valueAsDate = new Date();
+            /*判斷select是否選擇異常或沒有*/
+            document.querySelectorAll(".form-group").forEach(function(x) {
+                var chk = x.querySelectorAll("select");
+                var text = x.querySelector(".select-input");
+                function readonlychange(){
+                    var y = x.querySelector("select option:checked");
+                    if (y && text) {
+                        if (y.value === "異常" || y.value === "沒有") {
+                            text.readOnly = false;
+                        } else {
+                            text.readOnly = true;
+                            text.value = "";
+                        }
+                    }
+                }
+                chk.forEach(function(z){
+                    z.addEventListener("change", readonlychange);
+                });
+                readonlychange();
+            });
+            /*判斷每個段落最下面一列沒有底線*/
+            function border_bottom(){
+                document.querySelectorAll(".div1, .div2, .div3, .div4, .div5, .div6, .div7").forEach(y => {
+                    var z = y.querySelectorAll(".form-row");
+
+                    z.forEach(a => a.classList.remove("no-border"));
+
+                    var maxtop = Math.max(...Array.from(z).map(a => a.offsetTop));
+
+                    z.forEach(a => {
+                        if (a.offsetTop == maxtop) {
+                            a.classList.add("no-border");
+                        } else if (Math.abs(a.offsetTop - maxtop) <= 2) {
+                            a.classList.add("no-border");
+                        }
+                    });
+                });
+            }
+            /*網頁載入完成後執行一次*/
+            border_bottom();
+            /*使用者改變視窗大小時執行*/
+            window.addEventListener("resize", border_bottom);
+            /*判斷數字欄位不可輸入e E*/
+            document.addEventListener('keydown', function(event){
+                if (event.target.matches('input[type="number"]') &&
+                    (event.key === "e" || event.key === "E")
+                ){
+                    event.preventDefault();
+                }
+            });
+            /*判斷輸入的數字是否超過範圍*/
+            document.addEventListener('input', function(event){
+                if(!event.target.matches('input[type="number"]')){
+                    return;
+                }
+
+                var a = event.target;
+                if(a.value === ""){
+                    a.value = "0";
+                    return;
+                }
+                var x = Number(a.value);
+                if(a.min !== "" && x < Number(a.min)){
+                    a.value = a.min;
+                }
+                if(a.max !== "" && x > Number(a.max)){
+                    a.value = a.max;
+                }
+            });
+            /*新增機台下拉選項*/
+            function createSelect(){
+                var txt="";
+                for(var i=0;i<mach_list.length;i++){
+                    txt += '<option value="' + mach_list[i].mach_code + '">' + mach_list[i].mach_name + '</option>'
+                }
+                document.getElementById("select1-1").innerHTML = txt;
+            }
+            createSelect();
+            /*判斷備註每行60字元，且最多5行*/
+            var textarea = document.getElementById("textarea7-1");
+            var MAX_BYTES = 60;
+            var MAX_LINES = 5;
+            var isComposing = false;
+            //計算字元長度，中文和部分特殊符號2字元，其他1字元
+            function getBig5ByteLength(char){
+                var code = char.codePointAt(0);
+
+                if(code <= 0x7F) {
+                    return 1;
+                }
+                return 2;
+            }
+            //計算一整行的Byte數
+            function getLineByteLength(line){
+                var length = 0;
+                for(var char of line){
+                    length += getBig5ByteLength(char);
+                }
+                return length;
+            }
+            //避免每行超過60，避免超過5行
+            function formatText(text){
+                var lines = text.split(/\r?\n/);
+                var result = [];
+                for(var line of lines){
+                    var currentLine = "";
+                    var currentLendth = 0;
+                    for(var char of line){
+                        var charLength = getBig5ByteLength(char);
+                        if(currentLendth + charLength > MAX_BYTES){
+                            result.push(currentLine);
+                            currentLine = char;
+                            currentLendth = charLength;
+                            if(result.length >= MAX_LINES){
+                                return result.join("\n");
+                            }
+                        }else{
+                            currentLine += char;
+                            currentLendth += charLength;
+                        }
+                    }
+                    result.push(currentLine);
+                    if(result.length >= MAX_LINES){
+                        break;
+                    }
+                }
+                return result.slice(0, MAX_LINES).join("\n");
+            }
+            //中文輸入法組字中
+            textarea.addEventListener("compositionstart", function(){
+                isComposing = true;
+            });
+            //中文輸入法組字完成
+            textarea.addEventListener("compositionend", function(){
+                isComposing = false;
+                formatTextarea();
+            })
+            //使用者輸入文字，在中文輸入法組字完成前不處理
+            textarea.addEventListener("input", function(){
+                if(isComposing){
+                    return;
+                }
+                formatTextarea();
+            });
+            //格式化 textarea
+            function formatTextarea(){
+                var oldValue = textarea.value;
+                var oldCursor = textarea.selectionStart;
+                var beforeCursor = oldValue.substring(0,oldCursor);
+                var newValue = formatText(oldValue);
+                var newBeforeCursor = formatText(beforeCursor);
+
+                if(oldValue !== newValue){
+                    textarea.value = newValue;
+                    var newCursor = Math.min(
+                        newBeforeCursor.length,
+                        newValue.length
+                    )
+                    textarea.setSelectionRange(newCursor,newCursor);
+                }
+            }
+            //判斷使用者貼上文字
+            textarea.addEventListener("paste", function(){
+                setTimeout(function(){
+                    formatTextarea();
+                }, 0);
+            });
+
+            /*別的頁面開啟時的防呆*/
+            var needConfirm=false;
+            function canCloseIframe(){
+                return needConfirm;
+            }
+            window.addEventListener('beforeunload', function(event){
+                if(needConfirm || !window.parent.isFormModify()){
+                    return;
+                }
+                event.preventDefault();
+                event.returnValue="";
+            })
+            /*點擊送出*/
+            function askForSubmit(btn) {
+                needConfirm=true;
+                window.parent.postMessage(
+                    {
+                        type: "click",
+                        button: "confirm"
+                    }
+                )
+            }
+        </script>
+
+        <script>
+            document.addEventListener('input', function(event) {
+                // 只處理指定的數值欄位
+                if (!event.target.matches('.decimal-input')) {
+                    return;
+                }
+
+                var a = event.target;
+                var value = a.value;
+            
+                // 只允許數字與小數點
+                value = value.replace(/[^\d.]/g, '');
+
+                // 找第一個小數點
+                var dotIndex = value.indexOf('.');
+
+                if (dotIndex !== -1) {
+
+                    // 整數部分
+                    var integerPart = value.substring(0, dotIndex);
+
+                    // 小數部分
+                    var decimalPart = value.substring(dotIndex + 1);
+
+                    // 整數最多 8 位
+                    integerPart = integerPart.substring(0, 8);
+
+                    // 小數最多 2 位
+                    decimalPart = decimalPart.substring(0, 2);
+
+                    // 組合回去
+                    value = integerPart + '.' + decimalPart;
+                } else {
+                    // 沒有小數點時，整數最多 8 位
+                    value = value.substring(0, 8);
+                }
+                
+                // 檢查是否超過最大值
+                var numberValue = Number(value);
+
+                if (!isNaN(numberValue) && numberValue > 99999999.99) {
+                    value = '99999999.99';
+                }
+
+                a.value = value;
+            });
+
+            // 離開欄位時，自動補足 2 位小數
+            document.addEventListener('blur', function(event) {
+                if (!event.target.matches('.decimal-input')) {
+                    return;
+                }
+
+                var a = event.target;
+                
+                // 空白就不處理
+                if (a.value === '') {
+                    return;
+                }
+
+                var x = Number(a.value);
+
+                if (!isNaN(x)) {
+                    // 限制最大值
+                    if (x > 99999999.99) {
+                        x = 99999999.99;
+                    }
+
+                    // 固定顯示 2 位小數
+                    a.value = x.toFixed(2);
+                }
+            }, true);
+        </script>
+    </body>
+</html>
