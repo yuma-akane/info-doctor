@@ -1,6 +1,6 @@
 // ====save_history_v1.2.js 說明====
 // 用途：生產日報表按「送出」時，把表單資料傳給 php/save_history_v1.2.php
-//       存檔：report/單號_製程編號.js（覆蓋成最新）；修改紀錄：report/history/單號.js（一張製單一個檔，記哪個製程哪個欄位改前改後）
+//       存檔：report/單號_製程編號.js（覆蓋成最新）；修改紀錄：report/history/hist-單號.js（一張製單一個檔，記哪個製程哪個欄位改前改後）
 // 本版修改：改叫 v1.2 的 PHP（取代 v1.1）
 // 怎麼接：在 m106ah.html 最後一個 </script> 後面、</body> 前面加這一行就好，不用改其他地方
 //     <script src="js/save_history_v1.2.js"></script>

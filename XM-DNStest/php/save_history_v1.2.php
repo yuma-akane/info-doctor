@@ -2,7 +2,7 @@
 // ====save_history_v1.2 說明====
 // 用途：生產日報表存檔，分兩件事
 //   1. 存檔：report/單號_製程編號.js，只放最新一份，每次送出直接覆蓋
-//   2. 修改紀錄：report/history/單號.js，一張製單一個紀錄檔，所有製程都記在裡面
+//   2. 修改紀錄：report/history/hist-單號.js，一張製單一個紀錄檔，所有製程都記在裡面
 //      每次送出跟舊的存檔比，記下「哪個製程、哪個欄位、改前、改後」；第一次存記成新增；沒改就不記
 // 呼叫的頁面：js/save_history_v1.2.js 的 save_history()（生產日報表按「送出」時）
 // 回傳：成功回傳 ok，失敗回傳錯誤訊息
@@ -50,7 +50,7 @@ if ($ok === false) { echo '寫檔失敗'; exit; }
 echo save_historical("$folder_name/history", $m_no, $arr, $old_report);
 
 // ====save_historical 說明====
-// 紀錄檔：report/history/單號.js，內容是 var history_list = [ {...}, {...} ];
+// 紀錄檔：report/history/hist-單號.js，內容是 var history_list = [ {...}, {...} ];
 // 每一筆：time、user、manu_code（製程編號）、action（新增 / 修改）、changes（field 欄位、before 改前、after 改後）
 // 寫法照 historical_v1.1.php：檔案在就讀出來加一筆，不在就新建
 function save_historical($folder_H, $m_no, $arr, $old_report) {
@@ -79,7 +79,7 @@ function save_historical($folder_H, $m_no, $arr, $old_report) {
     );
     $var_H = 'var history_list = ';
     if (!is_dir($folder_H) && !mkdir($folder_H, 0755)) { return '存檔完成，但建立紀錄資料夾失敗'; }
-    $file_H = "$folder_H/$m_no.js";
+    $file_H = "$folder_H/hist-$m_no.js"; // 檔名：hist-單號.js
     if (file_exists($file_H)) {
         $array = file_get_contents($file_H);
         $array = json_decode(rtrim(substr($array, strlen($var_H)), "; \r\n"), true);
